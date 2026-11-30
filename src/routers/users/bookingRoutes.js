@@ -22,6 +22,7 @@ const {
   releaseSeatLocks,
   LOCK_TTL,
 } = require("../../utils/redis/seatLock");
+const { retryPostBookingTasks } = require("../../services/bookingService");
 
 /**
  * POST /bookings/lock
@@ -79,6 +80,7 @@ bookingRouter.post("/bookings/lock",  userAuth, async (req, res) => {
         success: true,
         message: "Seats locked successfully.",
         expiresIn: LOCK_TTL,
+        lockToken: redisLock.lockToken,
     });
 
   } catch (err) {
@@ -96,7 +98,7 @@ bookingRouter.post("/bookings/lock",  userAuth, async (req, res) => {
  */
 bookingRouter.delete("/bookings/lock", userAuth, async (req, res) => {
   try {
-    const { showId, seats } = req.body;
+    const { showId, seats, lockToken } = req.body;
     const userId = req.user._id.toString();
 
     if (!showId) {
@@ -143,6 +145,7 @@ bookingRouter.delete("/bookings/lock", userAuth, async (req, res) => {
       showId: showId.toString(),
       seatLabels,
       userId,
+      lockToken,
     });
 
     return res.status(200).json({
@@ -241,5 +244,48 @@ bookingRouter.get("/bookings/:bookingId", userAuth, async (req, res) => {
  * User: cancel a confirmed booking (subject to cancellation policy)
  */
 
+
+/**
+ * POST /bookings/:bookingId/retry-notifications
+ * User: retry QR code generation or confirmation email delivery for a confirmed booking
+ */
+bookingRouter.post(
+  "/bookings/:bookingId/retry-notifications",
+  userAuth,
+  async (req, res) => {
+    try {
+      const { bookingId } = req.params;
+      const query = mongoose.Types.ObjectId.isValid(bookingId)
+        ? { _id: bookingId, userId: req.user._id }
+        : { bookingId, userId: req.user._id };
+
+      const existing = await Booking.findOne(query);
+      if (!existing) {
+        return res.status(404).json({
+          success: false,
+          message: "Booking not found.",
+        });
+      }
+
+      const updated = await retryPostBookingTasks(existing._id);
+
+      return res.status(200).json({
+        success: true,
+        message: "Post-booking delivery status updated.",
+        data: {
+          bookingId: updated.bookingId,
+          qrCode: updated.qrCode,
+          qrStatus: updated.qrStatus,
+          emailStatus: updated.emailStatus,
+        },
+      });
+    } catch (err) {
+      return res.status(err.httpStatus || 500).json({
+        success: false,
+        message: err.message,
+      });
+    }
+  }
+);
 
 module.exports = bookingRouter;

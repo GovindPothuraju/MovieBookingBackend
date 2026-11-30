@@ -45,7 +45,15 @@ app.use(
     allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
-app.use(express.json());
+app.use(
+  express.json({
+    verify: (req, res, buf) => {
+      if (req.originalUrl && req.originalUrl.includes("/payments/webhook")) {
+        req.rawBody = buf.toString("utf8");
+      }
+    },
+  })
+);
 app.use(cookieParser());
 
 // Admin Routes
@@ -165,4 +173,8 @@ const shutdown = async (signal) => {
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
 
-startServer();
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = { app, startServer, shutdown };

@@ -483,7 +483,9 @@ const bookingTemplate = ({
   border-radius:12px;
 ">
 
-<img
+${
+  qrCode
+    ? `<img
   src="${qrCode}"
   alt="Booking QR Code"
   width="190"
@@ -493,7 +495,11 @@ const bookingTemplate = ({
     width:190px;
     height:190px;
   "
-/>
+/>`
+    : `<p style="margin:0;color:#6b7280;font-size:13px;padding:12px;">
+  Your QR ticket is being generated. Please check My Bookings in the app.
+</p>`
+}
 
 </div>
 

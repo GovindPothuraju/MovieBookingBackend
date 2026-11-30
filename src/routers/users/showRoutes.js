@@ -8,6 +8,7 @@ const Theater = require('../../models/admin/theaterModel');
 const Movie = require("../../models/admin/movieModel")
 
 const { userAuth } = require('../../middleware/userAuth');
+const { releaseSeatLocks } = require('../../utils/redis/seatLock');
 
 
 /**
@@ -156,7 +157,7 @@ showRoutes.delete("/shows/:showId/seats/lock",
   async (req, res) => {
     try {
       const { showId } = req.params;
-      const { seats } = req.body;
+      const { seats, lockToken } = req.body;
 
       const userId = req.user._id;
 
@@ -167,11 +168,12 @@ showRoutes.delete("/shows/:showId/seats/lock",
         });
       }
 
-      // Release only locks owned by this user
+      // Release only locks owned by this user + booking attempt
       const result = await releaseSeatLocks({
         showId,
         userId: userId.toString(),
         seatLabels: seats,
+        lockToken,
       });
 
       return res.status(200).json({

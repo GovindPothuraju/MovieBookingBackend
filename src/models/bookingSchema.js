@@ -94,6 +94,43 @@ const bookingSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+
+    qrStatus: {
+      type: String,
+      enum: ["PENDING", "GENERATED", "FAILED"],
+      default: "PENDING",
+    },
+
+    qrAttempts: {
+      type: Number,
+      default: 0,
+    },
+
+    qrLastError: {
+      type: String,
+      default: null,
+    },
+
+    emailStatus: {
+      type: String,
+      enum: ["PENDING", "SENT", "FAILED"],
+      default: "PENDING",
+    },
+
+    emailAttempts: {
+      type: Number,
+      default: 0,
+    },
+
+    emailLastError: {
+      type: String,
+      default: null,
+    },
+
+    emailSentAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,
@@ -101,5 +138,19 @@ const bookingSchema = new mongoose.Schema(
 );
 
 bookingSchema.index({ userId: 1, createdAt: -1 });
+bookingSchema.index(
+  { paymentId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { paymentId: { $type: "string" } },
+  }
+);
+bookingSchema.index(
+  { showId: 1, seats: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { bookingStatus: "CONFIRMED" },
+  }
+);
 
 module.exports = mongoose.model("Booking", bookingSchema);

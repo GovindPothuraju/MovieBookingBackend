@@ -156,9 +156,29 @@ const validateCreateBookingRequest = ({ showId, paymentId }) => {
 };
 
 
-const validateBookingDetails = async (showId, seatLabels) => {
-  // Fetch show
-  const show = await Show.findById(showId);
+const validateBookingDetails = async (showId, seatLabels, options = {}) => {
+  const { session = null } = options;
+
+  const normalizedSeats = [
+    ...new Set(
+      (Array.isArray(seatLabels) ? seatLabels : [])
+        .filter((s) => typeof s === "string" && s.trim().length > 0)
+        .map((s) => s.trim().toUpperCase())
+    ),
+  ];
+
+  if (normalizedSeats.length === 0) {
+    return {
+      isValid: false,
+      status: 400,
+      message: "No seats provided.",
+    };
+  }
+
+  // Fetch show (inside transaction session when provided)
+  const showQuery = Show.findById(showId);
+  if (session) showQuery.session(session);
+  const show = await showQuery;
 
   if (!show) {
     return {
@@ -176,15 +196,21 @@ const validateBookingDetails = async (showId, seatLabels) => {
     };
   }
 
-  // Fetch seat documents
-  const seatDocuments = await Seat.find({
+  // Fetch seat documents (inside transaction session when provided)
+  const seatQuery = Seat.find({
     screenId: show.screenId,
-    seatLabel: { $in: seatLabels },
+    seatLabel: { $in: normalizedSeats },
     isActive: true,
   });
+  if (session) seatQuery.session(session);
+  const seatDocuments = await seatQuery;
 
   // Ensure every seat exists
-  if (seatDocuments.length !== seatLabels.length) {
+  const foundLabels = new Set(seatDocuments.map((s) => s.seatLabel));
+  if (
+    seatDocuments.length !== normalizedSeats.length ||
+    !normalizedSeats.every((label) => foundLabels.has(label))
+  ) {
     return {
       isValid: false,
       status: 400,
@@ -215,6 +241,7 @@ const validateBookingDetails = async (showId, seatLabels) => {
     isValid: true,
     show,
     seatDocuments,
+    seatLabels: normalizedSeats,
     totalAmount,
   };
 };
